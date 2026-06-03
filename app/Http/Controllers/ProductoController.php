@@ -4,30 +4,47 @@ namespace App\Http\Controllers;
 
 use App\Models\Producto;
 use Illuminate\Http\Request;
-use App\Http\Resources\ProductoResource; // Importamos el recurso para formatear las URLs
+use App\Http\Resources\ProductoResource;
 
 class ProductoController extends Controller
 {
-    public function index()
+    /**
+     * Listar productos con filtros y paginación.
+     */
+    public function index(Request $request)
     {
-        // Usamos collection() para formatear todos los productos y enviar las URLs de imagen
-        return ProductoResource::collection(Producto::paginate(10));
+        $productos = Producto::with('categoria')
+            ->buscar($request->busqueda)
+            ->deCategoria($request->categoria_id)
+            ->rangoPrecio($request->precio_min, $request->precio_max)
+            ->orderBy(
+                $request->get('orden', 'nombre'),
+                $request->get('dir', 'asc')
+            )
+            ->paginate($request->get('por_pagina', 10));
+
+        return ProductoResource::collection($productos);
     }
 
-    public function store(Request $request) 
+    /**
+     * Crear producto.
+     */
+    public function store(Request $request)
     {
         $request->validate([
-            'nombre'      => 'required|string|max:255',
-            'descripcion' => 'nullable|string',
-            'precio'      => 'required|numeric|min:0',
-            'stock'       => 'required|integer|min:0',
-            'imagen'      => 'nullable|image|mimes:jpg,png,webp|max:2048',
+            'nombre'       => 'required|string|max:255',
+            'descripcion'  => 'nullable|string',
+            'precio'       => 'required|numeric|min:0',
+            'stock'        => 'required|integer|min:0',
+            'categoria_id' => 'nullable|exists:categorias,id',
+            'imagen'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $data = $request->except('imagen');
 
         if ($request->hasFile('imagen')) {
-            $data['imagen'] = $request->file('imagen')->store('productos', 'public');
+            $data['imagen'] = $request->file('imagen')
+                ->store('productos', 'public');
         }
 
         $producto = Producto::create($data);
@@ -35,37 +52,49 @@ class ProductoController extends Controller
         return new ProductoResource($producto);
     }
 
+    /**
+     * Mostrar producto.
+     */
     public function show($id)
     {
-        $producto = Producto::find($id);
+        $producto = Producto::with('categoria')->find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
         }
-        
-        // Retornamos el recurso individual
+
         return new ProductoResource($producto);
     }
 
+    /**
+     * Actualizar producto.
+     */
     public function update(Request $request, $id)
     {
         $producto = Producto::find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
         }
 
         $request->validate([
-            'nombre'      => 'sometimes|required|string|max:255',
-            'descripcion' => 'nullable|string',
-            'precio'      => 'sometimes|required|numeric|min:0',
-            'stock'       => 'sometimes|required|integer|min:0',
-            'imagen'      => 'nullable|image|mimes:jpg,png,webp|max:2048',
+            'nombre'       => 'sometimes|required|string|max:255',
+            'descripcion'  => 'nullable|string',
+            'precio'       => 'sometimes|required|numeric|min:0',
+            'stock'        => 'sometimes|required|integer|min:0',
+            'categoria_id' => 'nullable|exists:categorias,id',
+            'imagen'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $data = $request->except('imagen');
 
-        // Si sube una foto nueva, la guardamos
         if ($request->hasFile('imagen')) {
-            $data['imagen'] = $request->file('imagen')->store('productos', 'public');
+            $data['imagen'] = $request->file('imagen')
+                ->store('productos', 'public');
         }
 
         $producto->update($data);
@@ -73,14 +102,23 @@ class ProductoController extends Controller
         return new ProductoResource($producto);
     }
 
+    /**
+     * Eliminar producto.
+     */
     public function destroy($id)
     {
         $producto = Producto::find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
         }
 
         $producto->delete();
-        return response()->json(null, 204);
+
+        return response()->json([
+            'message' => 'Producto eliminado correctamente'
+        ]);
     }
 }

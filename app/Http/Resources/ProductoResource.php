@@ -7,11 +7,6 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class ProductoResource extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array 
     {
         return [
@@ -20,8 +15,11 @@ class ProductoResource extends JsonResource
             'descripcion' => $this->descripcion,
             'precio'      => $this->precio,
             'stock'       => $this->stock,
-            // Aquí ocurre la magia: construimos la URL pública automáticamente
             'imagen_url'  => $this->imagen ? asset('storage/' . $this->imagen) : null,
+            
+            // Nueva línea para la relación: incluimos la categoría solo si fue cargada 
+            'categoria'   => new CategoriaResource($this->whenLoaded('categoria')),
+            
             'created_at'  => $this->created_at,
         ];
     }
